@@ -8,16 +8,23 @@ import { getAboutData, AboutData, DEFAULT_ABOUT_DATA } from "@/lib/about";
 
 export default function AboutPage() {
   const [showPhotography, setShowPhotography] = useState(true);
-  const [aboutData, setAboutData] = useState<AboutData>(DEFAULT_ABOUT_DATA);
+  const [savedAboutData, setSavedAboutData] = useState<AboutData | null>(null);
+  const aboutData = savedAboutData ?? DEFAULT_ABOUT_DATA;
+  const profileImage = savedAboutData
+    ? savedAboutData.profileImage || DEFAULT_ABOUT_DATA.profileImage
+    : null;
 
   useEffect(() => {
-    const loadData = async () => {
-      const [s, a] = await Promise.all([
-        getPhotographySettings(),
-        getAboutData(),
-      ]);
-      setShowPhotography(s.show_photography);
-      setAboutData(a);
+    let active = true;
+    let aboutRequest = 0;
+    const loadData = () => {
+      const request = ++aboutRequest;
+      void getAboutData({ refresh: true }).then((data) => {
+        if (active && request === aboutRequest) setSavedAboutData(data);
+      });
+      void getPhotographySettings().then((settings) => {
+        if (active) setShowPhotography(settings.show_photography);
+      });
     };
     loadData();
 
@@ -29,9 +36,11 @@ export default function AboutPage() {
       }
     };
 
-    const handleAboutChange = (e: any) => {
-      if (e?.detail) {
-        setAboutData(e.detail);
+    const handleAboutChange = (e: Event) => {
+      const { detail } = e as CustomEvent<AboutData>;
+      if (detail) {
+        aboutRequest++;
+        setSavedAboutData(detail);
       } else {
         loadData();
       }
@@ -42,6 +51,7 @@ export default function AboutPage() {
     window.addEventListener("storage", loadData);
 
     return () => {
+      active = false;
       window.removeEventListener("site-settings-changed", handleSettingsChange);
       window.removeEventListener("about-data-changed", handleAboutChange);
       window.removeEventListener("storage", loadData);
@@ -62,9 +72,7 @@ export default function AboutPage() {
   };
 
   const isExternalOrData = Boolean(
-    aboutData.profileImage &&
-      (aboutData.profileImage.startsWith("data:") ||
-        aboutData.profileImage.startsWith("http"))
+    profileImage?.startsWith("data:") || profileImage?.startsWith("http")
   );
 
   return (
@@ -105,15 +113,18 @@ export default function AboutPage() {
             className="glass-panel p-4 rounded-3xl h-full min-h-[300px] flex items-center justify-center relative overflow-hidden group"
           >
             <div className="relative w-full h-full min-h-[300px] rounded-2xl overflow-hidden">
-              <Image
-                src={aboutData.profileImage || "/profile.webp"}
-                alt={aboutData.fullName || "Profile Photo"}
-                fill
-                sizes="(max-width: 768px) 100vw, 33vw"
-                priority
-                unoptimized={isExternalOrData}
-                className="object-cover rounded-2xl transition-transform duration-500 group-hover:scale-105"
-              />
+              {profileImage && (
+                <Image
+                  key={profileImage}
+                  src={profileImage}
+                  alt={aboutData.fullName || "Profile Photo"}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                  priority
+                  unoptimized={isExternalOrData}
+                  className="object-cover rounded-2xl transition-transform duration-500 group-hover:scale-105"
+                />
+              )}
             </div>
           </motion.div>
 

@@ -113,15 +113,13 @@ let memoryAboutTime = 0;
 const CACHE_TTL_MS = 45 * 1000;
 
 /**
- * Fetch About Page data with multi-layer cache:
- * 1. In-memory cache
- * 2. LocalStorage cache
- * 3. Supabase `site_settings` (key = 'about_data')
- * 4. DEFAULT_ABOUT_DATA fallback
+ * Fetch About Page data from Supabase, reusing a recent in-memory value
+ * unless a refresh is requested. Use cached or default data if no saved
+ * settings are available.
  */
-export async function getAboutData(): Promise<AboutData> {
+export async function getAboutData({ refresh = false } = {}): Promise<AboutData> {
   const now = Date.now();
-  if (memoryAboutCache && now - memoryAboutTime < CACHE_TTL_MS) {
+  if (!refresh && memoryAboutCache && now - memoryAboutTime < CACHE_TTL_MS) {
     return memoryAboutCache;
   }
 
@@ -131,10 +129,6 @@ export async function getAboutData(): Promise<AboutData> {
       const stored = localStorage.getItem(ABOUT_STORAGE_KEY);
       if (stored) {
         localData = JSON.parse(stored);
-        if (localData) {
-          memoryAboutCache = localData;
-          memoryAboutTime = now;
-        }
       }
     } catch {
       // ignore
